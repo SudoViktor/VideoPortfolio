@@ -1,13 +1,6 @@
 // ==========================================
 // 1. ФОРМУВАННЯ ПОСИЛАНЬ НА ПОВНЕ ВІДЕО ТА ПРЕВ'Ю
 // ==========================================
-function joinUrl(base, path) {
-    const cleanBase = String(base || "").replace(/\/+$/, "");
-    const cleanPath = String(path || "").replace(/^\/+/, "");
-    if (!cleanBase) return cleanPath;
-    if (!cleanPath) return cleanBase;
-    return `${cleanBase}/${cleanPath}`;
-}
 
 function getFullVideoUrl(project) {
     const fileName = project.file ?? project.src ?? "";
@@ -17,11 +10,22 @@ function getFullVideoUrl(project) {
     return joinUrl(MEDIA_BASE_URL, fileName);
 }
 
-function getPreviewVideoUrl(project) {
-    const fileName = project.file ?? project.src ?? "";
-    if (/^https?:\/\//i.test(fileName)) {
-        return fileName;
+function joinUrl(base, path) {
+    const cleanPath = String(path || "").trim();
+    if (/^https?:\/\//i.test(cleanPath)) {
+        return cleanPath;
     }
+    const cleanBase = String(base || "").trim().replace(/\/+$/, "");
+    const relPath = cleanPath.replace(/^\/+/, "");
+    if (!cleanBase) return relPath;
+    if (!relPath) return cleanBase;
+    return `${cleanBase}/${relPath}`;
+}
+
+function getPreviewVideoUrl(project) {
+    const previewBase = (typeof PREVIEW_BASE_URL === "string" && PREVIEW_BASE_URL.trim())
+        ? PREVIEW_BASE_URL.trim()
+        : "https://portfolio.viktorlopatin.me/preview/";
 
     if (project.preview) {
         if (/^https?:\/\//i.test(project.preview)) {
@@ -32,13 +36,18 @@ function getPreviewVideoUrl(project) {
         const relPath = folder && !customPreview.startsWith(`${folder}/`)
             ? `${folder}/${customPreview}`
             : customPreview;
-        return joinUrl(MEDIA_BASE_URL, relPath);
+        return joinUrl(previewBase, relPath);
+    }
+
+    const fileName = project.file ?? project.src ?? "";
+    if (/^https?:\/\//i.test(fileName)) {
+        return fileName;
     }
 
     const folder = typeof PREVIEW_FOLDER === "string" ? PREVIEW_FOLDER.trim().replace(/^\/+|\/+$/g, "") : "";
     const cleanFile = String(fileName).replace(/^\/+/, "");
     const relPath = folder ? `${folder}/${cleanFile}` : cleanFile;
-    return joinUrl(MEDIA_BASE_URL, relPath);
+    return joinUrl(previewBase, relPath);
 }
 
 // ==========================================
@@ -246,12 +255,11 @@ async function preloadPageAndOthers() {
         await ctrl.ensureLoaded('metadata');
     }
 
-    // 2. Потім по одному підтягуємо решту карток, щоб при гортанні не було миготіння
+    // 2. Потім по черзі підтягуємо решту карток без зайвої затримки
     for (let i = 0; i < allCardControllers.length; i++) {
         if (token !== backgroundPreloadToken) return;
         if (i >= start && i < end) continue;
         await allCardControllers[i].ensureLoaded('metadata');
-        await new Promise(r => setTimeout(r, 90));
     }
 }
 
@@ -328,6 +336,7 @@ function openVideoModal(project, videoUrl) {
     modalDirectLink.textContent = videoUrl;
     modalCopyStatus.classList.remove('visible');
     modalVideoPlayer.preload = "auto";
+    modalVideoPlayer.loop = true;
     modalVideoPlayer.src = videoUrl;
     videoModal.classList.add('open');
     videoModal.setAttribute('aria-hidden', 'false');

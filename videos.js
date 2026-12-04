@@ -2,10 +2,10 @@
 const MEDIA_BASE_URL = "https://media.viktorlopatin.me/";
 
 // Local folder in the project for preview videos (e.g., preview/1.mp4)
-const PREVIEW_FOLDER = "preview";
+const PREVIEW_FOLDER = "https://portfolio.viktorlopatin.me/preview/";
 
 // Top-right "folder" label (can be set to "" to show only 1 / 2)
-const FOLDER_LABEL = "Projects";
+const FOLDER_LABEL = "";
 
 // 'file' — full video from MEDIA_BASE_URL (or full URL)
 // Preview is loaded from PREVIEW_FOLDER + file name (or custom 'preview' path)
