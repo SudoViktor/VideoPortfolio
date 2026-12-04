@@ -296,6 +296,27 @@ body {
     flex-direction: column;
 }
 
+.video-card.card-awaiting {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+}
+
+.video-card.card-revealed {
+    animation: cardFlyIn 0.36s ease forwards;
+}
+
+@keyframes cardFlyIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
 .video-card:hover {
     transform: translateY(-4px) scale(1.01);
     box-shadow: var(--shadow-card-hover);

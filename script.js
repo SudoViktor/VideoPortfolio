@@ -119,6 +119,18 @@ function updateFolderBadge() {
     syncOuterArrowsVisibility();
 }
 
+function waitFrames(count = 2) {
+    return new Promise(resolve => {
+        let i = 0;
+        function step() {
+            i++;
+            if (i >= count) resolve();
+            else requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+    });
+}
+
 function createAllVideoCards() {
     videoGrid.innerHTML = '';
     allCardControllers.length = 0;
@@ -128,7 +140,7 @@ function createAllVideoCards() {
         const previewUrl = getPreviewVideoUrl(project);
 
         const card = document.createElement('article');
-        card.className = 'video-card';
+        card.className = 'video-card card-awaiting';
         card.dataset.index = String(globalIndex);
 
         card.innerHTML = `
@@ -145,10 +157,21 @@ function createAllVideoCards() {
         const previewVideo = card.querySelector('video');
         const badge = card.querySelector('.preview-badge');
         let isHovered = false;
+        let isRevealed = false;
         let loadPromise = null;
 
-        function ensureLoaded(preloadMode = 'metadata') {
-            if (previewVideo.readyState >= 1) {
+        async function revealCard() {
+            if (isRevealed) return;
+            isRevealed = true;
+            await waitFrames(2);
+            await new Promise(r => setTimeout(r, 140));
+            card.classList.remove('card-awaiting');
+            card.classList.add('card-revealed');
+        }
+
+        function ensureLoaded(preloadMode = 'auto') {
+            if (previewVideo.readyState >= 3) {
+                revealCard();
                 return Promise.resolve();
             }
             if (loadPromise) {
@@ -163,15 +186,19 @@ function createAllVideoCards() {
 
             loadPromise = new Promise(resolve => {
                 let done = false;
-                const finish = () => {
+                const finish = async () => {
                     if (done) return;
                     done = true;
                     clearTimeout(timer);
-                    previewVideo.removeEventListener('loadedmetadata', finish);
-                    previewVideo.removeEventListener('loadeddata', finish);
-                    previewVideo.removeEventListener('canplay', finish);
+                    previewVideo.removeEventListener('canplay', onReady);
+                    previewVideo.removeEventListener('canplaythrough', onReady);
                     previewVideo.removeEventListener('error', onError);
+                    await revealCard();
                     resolve();
+                };
+
+                const onReady = () => {
+                    finish();
                 };
 
                 const onError = () => {
@@ -179,11 +206,12 @@ function createAllVideoCards() {
                     finish();
                 };
 
-                const timer = setTimeout(finish, 5000);
+                const timer = setTimeout(() => {
+                    finish();
+                }, 5000);
 
-                previewVideo.addEventListener('loadedmetadata', finish, { once: true });
-                previewVideo.addEventListener('loadeddata', finish, { once: true });
-                previewVideo.addEventListener('canplay', finish, { once: true });
+                previewVideo.addEventListener('canplay', onReady, { once: true });
+                previewVideo.addEventListener('canplaythrough', onReady, { once: true });
                 previewVideo.addEventListener('error', onError, { once: true });
             });
 
@@ -193,6 +221,7 @@ function createAllVideoCards() {
         function startHoverPreview() {
             isHovered = true;
             if (previewVideo.readyState >= 2) {
+                revealCard();
                 badge.textContent = "Preview";
                 previewVideo.play().catch(() => {});
                 return;
@@ -222,6 +251,7 @@ function createAllVideoCards() {
         });
 
         previewVideo.addEventListener('playing', () => {
+            revealCard();
             if (isHovered) badge.textContent = "Preview";
         });
 
@@ -248,18 +278,20 @@ async function preloadPageAndOthers() {
     const start = currentPage * ITEMS_PER_PAGE;
     const end = start + ITEMS_PER_PAGE;
 
-    // 1. Спочатку швиденько підтягуємо метадані для поточної сторінки
+    // 1. Підтягуємо прев'ю для поточної сторінки з помірним темпом
     const currentPageCtrls = allCardControllers.slice(start, end);
     for (const ctrl of currentPageCtrls) {
         if (token !== backgroundPreloadToken) return;
-        await ctrl.ensureLoaded('metadata');
+        await ctrl.ensureLoaded('auto');
+        await new Promise(r => setTimeout(r, 120));
     }
 
-    // 2. Потім по черзі підтягуємо решту карток без зайвої затримки
+    // 2. Потім по черзі підтягуємо решту карток
     for (let i = 0; i < allCardControllers.length; i++) {
         if (token !== backgroundPreloadToken) return;
         if (i >= start && i < end) continue;
-        await allCardControllers[i].ensureLoaded('metadata');
+        await allCardControllers[i].ensureLoaded('auto');
+        await new Promise(r => setTimeout(r, 120));
     }
 }
 
