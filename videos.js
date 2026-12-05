@@ -10,6 +10,7 @@ const FOLDER_LABEL = "";
 // 'file' — full video from MEDIA_BASE_URL (or full URL)
 // Preview is loaded from PREVIEW_FOLDER + file name (or custom 'preview' path)
 const projectsData = [
+    { title: "Black Hole", category: "Video • 2026", file: "black_hole.mp4", preview: "black_hole.mp4" },
     { title: "Project 01", category: "Video • 2026", file: "1.mp4", preview: "1.mp4" },
     { title: "Project 02", category: "Video • 2026", file: "2.mp4", preview: "2.mp4" },
     { title: "Project 03", category: "Video • 2026", file: "3.mp4", preview: "3.mp4" },
