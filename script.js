@@ -74,6 +74,8 @@ const totalPages = Math.max(1, Math.ceil(allVideos.length / ITEMS_PER_PAGE));
 
 const allCardControllers = [];
 let backgroundPreloadToken = 0;
+let isUserScrolling = false;
+let scrollIdleTimer = null;
 
 // Бейдж поточної «папки» / сторінки справа зверху у вікні секції
 const folderBadge = document.createElement('div');
@@ -99,6 +101,14 @@ nextPageBtn.textContent = '→';
 desktopBg.insertBefore(prevPageBtn, macosWindow);
 desktopBg.appendChild(nextPageBtn);
 
+window.addEventListener('scroll', () => {
+    isUserScrolling = true;
+    clearTimeout(scrollIdleTimer);
+    scrollIdleTimer = setTimeout(() => {
+        isUserScrolling = false;
+    }, 180);
+}, { passive: true });
+
 function syncOuterArrowsVisibility() {
     const isProjectsActive = projectsSection.classList.contains('active');
     prevPageBtn.classList.toggle('hidden-tab', !isProjectsActive || currentPage === 0);
@@ -119,15 +129,16 @@ function updateFolderBadge() {
     syncOuterArrowsVisibility();
 }
 
-function waitFrames(count = 2) {
+function waitWhenIdle(ms = 140) {
     return new Promise(resolve => {
-        let i = 0;
-        function step() {
-            i++;
-            if (i >= count) resolve();
-            else requestAnimationFrame(step);
+        function check() {
+            if (!isUserScrolling) {
+                setTimeout(resolve, ms);
+            } else {
+                setTimeout(check, 120);
+            }
         }
-        requestAnimationFrame(step);
+        check();
     });
 }
 
@@ -140,11 +151,14 @@ function createAllVideoCards() {
         const previewUrl = getPreviewVideoUrl(project);
 
         const card = document.createElement('article');
-        card.className = 'video-card card-awaiting';
+        card.className = 'video-card';
         card.dataset.index = String(globalIndex);
 
         card.innerHTML = `
             <div class="video-thumb-wrapper">
+                <div class="video-skeleton" aria-hidden="true">
+                    <span class="video-skeleton-label">Loading...</span>
+                </div>
                 <video muted loop playsinline preload="none"></video>
                 <span class="preview-badge">Preview</span>
             </div>
@@ -155,23 +169,20 @@ function createAllVideoCards() {
         `;
 
         const previewVideo = card.querySelector('video');
+        const skeleton = card.querySelector('.video-skeleton');
         const badge = card.querySelector('.preview-badge');
         let isHovered = false;
-        let isRevealed = false;
         let loadPromise = null;
 
-        async function revealCard() {
-            if (isRevealed) return;
-            isRevealed = true;
-            await waitFrames(2);
-            await new Promise(r => setTimeout(r, 140));
-            card.classList.remove('card-awaiting');
-            card.classList.add('card-revealed');
+        function hideSkeleton() {
+            if (skeleton && !skeleton.classList.contains('is-hidden')) {
+                skeleton.classList.add('is-hidden');
+            }
         }
 
-        function ensureLoaded(preloadMode = 'auto') {
-            if (previewVideo.readyState >= 3) {
-                revealCard();
+        function ensureLoaded(preloadMode = 'metadata') {
+            if (previewVideo.readyState >= 2) {
+                hideSkeleton();
                 return Promise.resolve();
             }
             if (loadPromise) {
@@ -186,18 +197,18 @@ function createAllVideoCards() {
 
             loadPromise = new Promise(resolve => {
                 let done = false;
-                const finish = async () => {
+                const finish = () => {
                     if (done) return;
                     done = true;
                     clearTimeout(timer);
+                    previewVideo.removeEventListener('loadeddata', onReady);
                     previewVideo.removeEventListener('canplay', onReady);
-                    previewVideo.removeEventListener('canplaythrough', onReady);
                     previewVideo.removeEventListener('error', onError);
-                    await revealCard();
                     resolve();
                 };
 
                 const onReady = () => {
+                    hideSkeleton();
                     finish();
                 };
 
@@ -208,10 +219,10 @@ function createAllVideoCards() {
 
                 const timer = setTimeout(() => {
                     finish();
-                }, 5000);
+                }, 4000);
 
+                previewVideo.addEventListener('loadeddata', onReady, { once: true });
                 previewVideo.addEventListener('canplay', onReady, { once: true });
-                previewVideo.addEventListener('canplaythrough', onReady, { once: true });
                 previewVideo.addEventListener('error', onError, { once: true });
             });
 
@@ -221,7 +232,7 @@ function createAllVideoCards() {
         function startHoverPreview() {
             isHovered = true;
             if (previewVideo.readyState >= 2) {
-                revealCard();
+                hideSkeleton();
                 badge.textContent = "Preview";
                 previewVideo.play().catch(() => {});
                 return;
@@ -231,7 +242,10 @@ function createAllVideoCards() {
             ensureLoaded('auto').then(() => {
                 if (!isHovered) return;
                 badge.textContent = previewVideo.readyState >= 2 ? "Preview" : "Loading...";
-                previewVideo.play().catch(() => {});
+                if (previewVideo.readyState >= 2) {
+                    hideSkeleton();
+                    previewVideo.play().catch(() => {});
+                }
             });
         }
 
@@ -246,12 +260,15 @@ function createAllVideoCards() {
             }
         }
 
+        previewVideo.addEventListener('loadeddata', hideSkeleton);
+        previewVideo.addEventListener('canplay', hideSkeleton);
+
         previewVideo.addEventListener('waiting', () => {
             if (isHovered) badge.textContent = "Loading...";
         });
 
         previewVideo.addEventListener('playing', () => {
-            revealCard();
+            hideSkeleton();
             if (isHovered) badge.textContent = "Preview";
         });
 
@@ -273,25 +290,17 @@ function createAllVideoCards() {
     });
 }
 
-async function preloadPageAndOthers() {
+async function preloadCurrentPage() {
     const token = ++backgroundPreloadToken;
     const start = currentPage * ITEMS_PER_PAGE;
     const end = start + ITEMS_PER_PAGE;
-
-    // 1. Підтягуємо прев'ю для поточної сторінки з помірним темпом
     const currentPageCtrls = allCardControllers.slice(start, end);
+
     for (const ctrl of currentPageCtrls) {
         if (token !== backgroundPreloadToken) return;
-        await ctrl.ensureLoaded('auto');
-        await new Promise(r => setTimeout(r, 120));
-    }
-
-    // 2. Потім по черзі підтягуємо решту карток
-    for (let i = 0; i < allCardControllers.length; i++) {
+        await waitWhenIdle(140);
         if (token !== backgroundPreloadToken) return;
-        if (i >= start && i < end) continue;
-        await allCardControllers[i].ensureLoaded('auto');
-        await new Promise(r => setTimeout(r, 120));
+        await ctrl.ensureLoaded('metadata');
     }
 }
 
@@ -308,7 +317,7 @@ function applyPageVisibility() {
     });
 
     updateFolderBadge();
-    preloadPageAndOthers();
+    preloadCurrentPage();
 }
 
 function goToPrevPage() {
@@ -361,18 +370,44 @@ applyPageVisibility();
 // ==========================================
 // 4. POPUP MODAL LOGIC (MAX QUALITY + DIRECT LINK)
 // ==========================================
+const modalBody = videoModal.querySelector('.modal-body');
+const modalLoader = document.createElement('div');
+modalLoader.className = 'modal-loader';
+modalLoader.textContent = 'Loading video...';
+modalBody.appendChild(modalLoader);
+
+function hideModalLoader() {
+    modalLoader.classList.add('is-hidden');
+}
+
+function showModalLoader() {
+    modalLoader.classList.remove('is-hidden');
+}
+
+modalVideoPlayer.addEventListener('loadeddata', hideModalLoader);
+modalVideoPlayer.addEventListener('canplay', hideModalLoader);
+modalVideoPlayer.addEventListener('playing', hideModalLoader);
+modalVideoPlayer.addEventListener('error', hideModalLoader);
+
 function openVideoModal(project, videoUrl) {
     allCardControllers.forEach(ctrl => ctrl.stopPreview(false));
     modalTitle.textContent = project.title;
     modalDirectLink.href = videoUrl;
     modalDirectLink.textContent = videoUrl;
     modalCopyStatus.classList.remove('visible');
-    modalVideoPlayer.preload = "auto";
-    modalVideoPlayer.loop = true;
-    modalVideoPlayer.src = videoUrl;
+    showModalLoader();
+
+    // Відкриваємо модалку одразу з фіксованим співвідношенням сторін, щоб не було стрибка висоти
     videoModal.classList.add('open');
     videoModal.setAttribute('aria-hidden', 'false');
-    modalVideoPlayer.play().catch(() => {});
+
+    requestAnimationFrame(() => {
+        modalVideoPlayer.preload = "auto";
+        modalVideoPlayer.loop = true;
+        modalVideoPlayer.src = videoUrl;
+        modalVideoPlayer.load();
+        modalVideoPlayer.play().catch(() => {});
+    });
 }
 
 function closeVideoModal() {
@@ -381,6 +416,7 @@ function closeVideoModal() {
     modalVideoPlayer.pause();
     modalVideoPlayer.removeAttribute('src');
     modalVideoPlayer.load();
+    showModalLoader();
     modalDirectLink.removeAttribute('href');
     modalDirectLink.textContent = '';
     modalCopyStatus.classList.remove('visible');
