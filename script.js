@@ -77,11 +77,32 @@ let backgroundPreloadToken = 0;
 let isUserScrolling = false;
 let scrollIdleTimer = null;
 
-// Бейдж поточної «папки» / сторінки справа зверху у вікні секції
+// Контейнер праворуч у шапці секції: кнопка Google Drive + бейдж поточної сторінки
+const sectionActions = document.createElement('div');
+sectionActions.className = 'section-actions';
+
+const gdriveBtn = document.createElement('a');
+gdriveBtn.className = 'gdrive-folder-btn';
+gdriveBtn.href = 'https://drive.google.com/drive/folders/1Da6t8TTMxsWzhFgZgeiMIGZxFM6P6Q0k?usp=drive_link';
+gdriveBtn.target = '_blank';
+gdriveBtn.rel = 'noopener noreferrer';
+gdriveBtn.title = 'Open Google Drive folder with original quality files';
+gdriveBtn.innerHTML = `
+    <svg class="gdrive-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#0F9D58" d="M7.71 3.5L1.15 15l3.43 6 6.55-11.5L7.71 3.5z"/>
+        <path fill="#FFCD40" d="M16.29 3.5H9.43l6.55 11.5h6.86L16.29 3.5z"/>
+        <path fill="#4285F4" d="M8.01 15l-3.43 6h13.71l3.43-6H8.01z"/>
+    </svg>
+    <span>Google Drive • Original Quality</span>
+`;
+
 const folderBadge = document.createElement('div');
 folderBadge.className = 'folder-top-badge';
 folderBadge.id = 'folderTopBadge';
-sectionIntro.appendChild(folderBadge);
+
+sectionActions.appendChild(gdriveBtn);
+sectionActions.appendChild(folderBadge);
+sectionIntro.appendChild(sectionActions);
 
 // Кнопки перегортання по боках ЗА межами вікна
 const prevPageBtn = document.createElement('button');
