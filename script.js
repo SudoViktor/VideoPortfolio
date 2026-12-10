@@ -1,20 +1,50 @@
 // ==========================================
-// 1. ФОРМУВАННЯ ПОСИЛАНЬ НА ПОВНЕ ВІДЕО ТА ПРЕВ'Ю
+// 1. РОЗБІР ПОСИЛАНЬ (GOOGLE DRIVE + ЗВИЧАЙНІ MP4)
 // ==========================================
 
-function getFullVideoUrl(project) {
-    const fileName = project.file ?? project.src ?? "";
-    if (/^https?:\/\//i.test(fileName)) {
-        return fileName;
+function isGoogleDriveUrl(str) {
+    return /drive\.google\.com/i.test(String(str || ""));
+}
+
+function extractDriveFileId(input) {
+    const raw = String(input || "").trim();
+    if (!raw) return "";
+
+    const fileMatch = raw.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (fileMatch) return fileMatch[1];
+
+    const queryMatch = raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (queryMatch) return queryMatch[1];
+
+    if (/^[a-zA-Z0-9_-]{15,}$/.test(raw) && !/\.[a-z0-9]{2,5}$/i.test(raw)) {
+        return raw;
     }
-    return joinUrl(MEDIA_BASE_URL, fileName);
+
+    return "";
+}
+
+function getDriveThumbnailUrl(fileId) {
+    return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1000`;
+}
+
+function getDrivePreviewEmbedUrl(fileId) {
+    return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
+}
+
+function getDriveDirectStreamUrl(fileId) {
+    return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+}
+
+function getDriveOriginalUrl(fileId, fallbackUrl) {
+    if (fileId) {
+        return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/view?usp=sharing`;
+    }
+    return fallbackUrl || "#";
 }
 
 function joinUrl(base, path) {
     const cleanPath = String(path || "").trim();
-    if (/^https?:\/\//i.test(cleanPath)) {
-        return cleanPath;
-    }
+    if (/^https?:\/\//i.test(cleanPath)) return cleanPath;
     const cleanBase = String(base || "").trim().replace(/\/+$/, "");
     const relPath = cleanPath.replace(/^\/+/, "");
     if (!cleanBase) return relPath;
@@ -22,36 +52,58 @@ function joinUrl(base, path) {
     return `${cleanBase}/${relPath}`;
 }
 
-function getPreviewVideoUrl(project) {
-    const previewBase = (typeof PREVIEW_BASE_URL === "string" && PREVIEW_BASE_URL.trim())
-        ? PREVIEW_BASE_URL.trim()
+function resolvePreviewMediaUrl(project, driveFileId) {
+    const previewBase = (typeof PREVIEW_FOLDER === "string" && PREVIEW_FOLDER.trim())
+        ? PREVIEW_FOLDER.trim()
         : "https://portfolio.viktorlopatin.me/preview/";
 
     if (project.preview) {
-        if (/^https?:\/\//i.test(project.preview)) {
-            return project.preview;
-        }
-        const folder = typeof PREVIEW_FOLDER === "string" ? PREVIEW_FOLDER.trim().replace(/^\/+|\/+$/g, "") : "";
-        const customPreview = project.preview.replace(/^\/+/, "");
-        const relPath = folder && !customPreview.startsWith(`${folder}/`)
-            ? `${folder}/${customPreview}`
-            : customPreview;
-        return joinUrl(previewBase, relPath);
+        const pId = isGoogleDriveUrl(project.preview) ? extractDriveFileId(project.preview) : "";
+        if (pId) return getDriveDirectStreamUrl(pId);
+        return joinUrl(previewBase, project.preview);
+    }
+
+    if (driveFileId) {
+        return getDriveDirectStreamUrl(driveFileId);
     }
 
     const fileName = project.file ?? project.src ?? "";
-    if (/^https?:\/\//i.test(fileName)) {
-        return fileName;
+    if (!fileName) return "";
+    if (/^https?:\/\//i.test(fileName)) return fileName;
+    return joinUrl(previewBase, fileName);
+}
+
+function resolveProjectSource(project) {
+    const rawDrive = project.driveUrl ?? (isGoogleDriveUrl(project.url) ? project.url : "") ?? (isGoogleDriveUrl(project.file) ? project.file : "") ?? project.id ?? "";
+    const driveId = extractDriveFileId(rawDrive);
+
+    if (driveId) {
+        return {
+            mode: "gdrive",
+            thumbUrl: project.thumbnail ? project.thumbnail : getDriveThumbnailUrl(driveId),
+            hoverVideoUrl: resolvePreviewMediaUrl(project, driveId),
+            modalUrl: getDrivePreviewEmbedUrl(driveId),
+            originalUrl: getDriveOriginalUrl(driveId, rawDrive),
+            linkLabel: "Google Drive:"
+        };
     }
 
-    const folder = typeof PREVIEW_FOLDER === "string" ? PREVIEW_FOLDER.trim().replace(/^\/+|\/+$/g, "") : "";
-    const cleanFile = String(fileName).replace(/^\/+/, "");
-    const relPath = folder ? `${folder}/${cleanFile}` : cleanFile;
-    return joinUrl(previewBase, relPath);
+    const mediaBase = (typeof MEDIA_BASE_URL === "string") ? MEDIA_BASE_URL : "";
+    const rawFile = project.file ?? project.src ?? project.url ?? "";
+    const fullUrl = joinUrl(mediaBase, rawFile);
+
+    return {
+        mode: "direct",
+        thumbUrl: project.thumbnail || "",
+        hoverVideoUrl: resolvePreviewMediaUrl(project, ""),
+        modalUrl: fullUrl,
+        originalUrl: fullUrl,
+        linkLabel: "Direct file:"
+    };
 }
 
 // ==========================================
-// 2. ПАГІНАЦІЯ (6 ВІДЕО НА ЕКРАН), ЗОВНІШНІ СТРІЛКИ ТА ОПТИМІЗОВАНЕ ПРЕВ'Ю
+// 2. ПАГІНАЦІЯ (6 ВІДЕО НА ЕКРАН), СТРІЛКИ ТА КАРТКИ
 // ==========================================
 const ITEMS_PER_PAGE = 6;
 let currentPage = 0;
@@ -62,28 +114,33 @@ const projectsSection = document.getElementById('projects');
 const sectionIntro = projectsSection.querySelector('.section-intro');
 const videoGrid = document.getElementById('videoGrid');
 const videoModal = document.getElementById('videoModal');
+const modalDrivePlayer = document.getElementById('modalDrivePlayer');
 const modalVideoPlayer = document.getElementById('modalVideoPlayer');
 const modalTitle = document.getElementById('modalTitle');
+const modalLinkLabel = document.getElementById('modalLinkLabel');
 const modalDirectLink = document.getElementById('modalDirectLink');
+const modalDownloadBtn = document.getElementById('modalDownloadBtn');
 const copyVideoLinkBtn = document.getElementById('copyVideoLinkBtn');
 const modalCopyStatus = document.getElementById('modalCopyStatus');
 const closeModalBtn = document.getElementById('closeModalBtn');
 
 const allVideos = Array.isArray(projectsData) ? projectsData : [];
 const totalPages = Math.max(1, Math.ceil(allVideos.length / ITEMS_PER_PAGE));
-
 const allCardControllers = [];
 let backgroundPreloadToken = 0;
 let isUserScrolling = false;
 let scrollIdleTimer = null;
 
-// Контейнер праворуч у шапці секції: кнопка Google Drive + бейдж поточної сторінки
 const sectionActions = document.createElement('div');
 sectionActions.className = 'section-actions';
 
+const folderHref = (typeof GDRIVE_FOLDER_URL === "string" && GDRIVE_FOLDER_URL.trim())
+    ? GDRIVE_FOLDER_URL.trim()
+    : "https://drive.google.com/drive/folders/1Da6t8TTMxsWzhFgZgeiMIGZxFM6P6Q0k?usp=drive_link";
+
 const gdriveBtn = document.createElement('a');
 gdriveBtn.className = 'gdrive-folder-btn';
-gdriveBtn.href = 'https://drive.google.com/drive/folders/1Da6t8TTMxsWzhFgZgeiMIGZxFM6P6Q0k?usp=drive_link';
+gdriveBtn.href = folderHref;
 gdriveBtn.target = '_blank';
 gdriveBtn.rel = 'noopener noreferrer';
 gdriveBtn.title = 'Open Google Drive folder with original quality files';
@@ -104,7 +161,6 @@ sectionActions.appendChild(gdriveBtn);
 sectionActions.appendChild(folderBadge);
 sectionIntro.appendChild(sectionActions);
 
-// Кнопки перегортання по боках ЗА межами вікна
 const prevPageBtn = document.createElement('button');
 prevPageBtn.type = 'button';
 prevPageBtn.className = 'outer-arrow outer-arrow-left';
@@ -168,11 +224,10 @@ function createAllVideoCards() {
     allCardControllers.length = 0;
 
     allVideos.forEach((project, globalIndex) => {
-        const fullVideoUrl = getFullVideoUrl(project);
-        const previewUrl = getPreviewVideoUrl(project);
+        const srcInfo = resolveProjectSource(project);
 
         const card = document.createElement('article');
-        card.className = 'video-card';
+        card.className = `video-card ${srcInfo.mode === 'gdrive' ? 'is-gdrive' : 'is-direct'}`;
         card.dataset.index = String(globalIndex);
 
         card.innerHTML = `
@@ -180,7 +235,13 @@ function createAllVideoCards() {
                 <div class="video-skeleton" aria-hidden="true">
                     <span class="video-skeleton-label">Loading...</span>
                 </div>
+                ${srcInfo.thumbUrl ? `<img alt="${project.title}" loading="lazy" referrerpolicy="no-referrer">` : ''}
                 <video muted loop playsinline preload="none"></video>
+                <div class="play-overlay" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5.14v14l11-7-11-7z"/>
+                    </svg>
+                </div>
                 <span class="preview-badge">Preview</span>
             </div>
             <div class="video-info">
@@ -189,11 +250,15 @@ function createAllVideoCards() {
             </div>
         `;
 
+        const thumbImg = card.querySelector('img');
         const previewVideo = card.querySelector('video');
         const skeleton = card.querySelector('.video-skeleton');
+        const skeletonLabel = card.querySelector('.video-skeleton-label');
         const badge = card.querySelector('.preview-badge');
+
         let isHovered = false;
         let loadPromise = null;
+        let videoFailed = false;
 
         function hideSkeleton() {
             if (skeleton && !skeleton.classList.contains('is-hidden')) {
@@ -201,18 +266,28 @@ function createAllVideoCards() {
             }
         }
 
-        function ensureLoaded(preloadMode = 'metadata') {
+        if (thumbImg && srcInfo.thumbUrl) {
+            thumbImg.addEventListener('load', hideSkeleton, { once: true });
+            thumbImg.addEventListener('error', () => {
+                if (skeletonLabel) skeletonLabel.textContent = 'No preview';
+                if (skeleton) skeleton.classList.add('is-error');
+            }, { once: true });
+            thumbImg.src = srcInfo.thumbUrl;
+        }
+
+        function ensureDirectLoaded(preloadMode = 'metadata') {
+            if (srcInfo.mode !== 'direct' || !srcInfo.hoverVideoUrl) {
+                return Promise.resolve();
+            }
             if (previewVideo.readyState >= 2) {
                 hideSkeleton();
                 return Promise.resolve();
             }
-            if (loadPromise) {
-                return loadPromise;
-            }
+            if (loadPromise) return loadPromise;
 
             previewVideo.preload = preloadMode;
             if (!previewVideo.src) {
-                previewVideo.src = previewUrl;
+                previewVideo.src = srcInfo.hoverVideoUrl;
             }
             previewVideo.load();
 
@@ -227,21 +302,15 @@ function createAllVideoCards() {
                     previewVideo.removeEventListener('error', onError);
                     resolve();
                 };
-
                 const onReady = () => {
                     hideSkeleton();
                     finish();
                 };
-
                 const onError = () => {
                     loadPromise = null;
                     finish();
                 };
-
-                const timer = setTimeout(() => {
-                    finish();
-                }, 4000);
-
+                const timer = setTimeout(finish, 4000);
                 previewVideo.addEventListener('loadeddata', onReady, { once: true });
                 previewVideo.addEventListener('canplay', onReady, { once: true });
                 previewVideo.addEventListener('error', onError, { once: true });
@@ -252,27 +321,72 @@ function createAllVideoCards() {
 
         function startHoverPreview() {
             isHovered = true;
-            if (previewVideo.readyState >= 2) {
-                hideSkeleton();
-                badge.textContent = "Preview";
-                previewVideo.play().catch(() => {});
+            if (!srcInfo.hoverVideoUrl || videoFailed) {
+                badge.textContent = srcInfo.mode === 'gdrive' ? 'Drive Preview' : 'Preview';
                 return;
             }
 
-            badge.textContent = "Loading...";
-            ensureLoaded('auto').then(() => {
-                if (!isHovered) return;
-                badge.textContent = previewVideo.readyState >= 2 ? "Preview" : "Loading...";
+            if (srcInfo.mode === 'direct') {
                 if (previewVideo.readyState >= 2) {
                     hideSkeleton();
+                    badge.textContent = 'Preview';
                     previewVideo.play().catch(() => {});
+                    return;
                 }
-            });
+                badge.textContent = 'Loading...';
+                ensureDirectLoaded('auto').then(() => {
+                    if (!isHovered) return;
+                    badge.textContent = previewVideo.readyState >= 2 ? 'Preview' : 'Loading...';
+                    if (previewVideo.readyState >= 2) {
+                        hideSkeleton();
+                        previewVideo.play().catch(() => {});
+                    }
+                });
+                return;
+            }
+
+            // Для Google Drive картки пробуємо підвантажити hover-відео поверх картинки
+            if (!previewVideo.src) {
+                previewVideo.src = srcInfo.hoverVideoUrl;
+            }
+
+            if (previewVideo.readyState >= 2) {
+                badge.textContent = 'Preview';
+                previewVideo.play().then(() => {
+                    if (isHovered) previewVideo.classList.add('is-playing');
+                }).catch(() => {});
+                return;
+            }
+
+            badge.textContent = 'Loading...';
+            previewVideo.preload = 'auto';
+            previewVideo.load();
+
+            const onCanPlay = () => {
+                if (!isHovered) return;
+                badge.textContent = 'Preview';
+                previewVideo.play().then(() => {
+                    if (isHovered) previewVideo.classList.add('is-playing');
+                }).catch(() => {});
+            };
+
+            const onError = () => {
+                videoFailed = true;
+                previewVideo.classList.remove('is-playing');
+                previewVideo.removeAttribute('src');
+                badge.textContent = 'Drive Preview';
+            };
+
+            previewVideo.addEventListener('canplay', onCanPlay, { once: true });
+            previewVideo.addEventListener('error', onError, { once: true });
         }
 
-        function stopPreview(resetTime = true) {
+        function stopHoverPreview(resetTime = true) {
             isHovered = false;
-            badge.textContent = "Preview";
+            badge.textContent = 'Preview';
+            if (srcInfo.mode === 'gdrive') {
+                previewVideo.classList.remove('is-playing');
+            }
             previewVideo.pause();
             if (resetTime && previewVideo.readyState >= 1) {
                 try {
@@ -281,32 +395,32 @@ function createAllVideoCards() {
             }
         }
 
-        previewVideo.addEventListener('loadeddata', hideSkeleton);
-        previewVideo.addEventListener('canplay', hideSkeleton);
-
-        previewVideo.addEventListener('waiting', () => {
-            if (isHovered) badge.textContent = "Loading...";
-        });
-
-        previewVideo.addEventListener('playing', () => {
-            hideSkeleton();
-            if (isHovered) badge.textContent = "Preview";
-        });
+        if (srcInfo.mode === 'direct') {
+            previewVideo.addEventListener('loadeddata', hideSkeleton);
+            previewVideo.addEventListener('canplay', hideSkeleton);
+            previewVideo.addEventListener('waiting', () => {
+                if (isHovered) badge.textContent = 'Loading...';
+            });
+            previewVideo.addEventListener('playing', () => {
+                hideSkeleton();
+                if (isHovered) badge.textContent = 'Preview';
+            });
+        }
 
         card.addEventListener('mouseenter', startHoverPreview);
-        card.addEventListener('mouseleave', () => stopPreview(true));
+        card.addEventListener('mouseleave', () => stopHoverPreview(true));
 
         card.addEventListener('click', () => {
-            stopPreview(false);
-            openVideoModal(project, fullVideoUrl);
+            stopHoverPreview(false);
+            openVideoModal(project, srcInfo);
         });
 
         videoGrid.appendChild(card);
         allCardControllers.push({
             card,
-            previewVideo,
-            ensureLoaded,
-            stopPreview
+            mode: srcInfo.mode,
+            ensureDirectLoaded,
+            stopHoverPreview
         });
     });
 }
@@ -319,9 +433,10 @@ async function preloadCurrentPage() {
 
     for (const ctrl of currentPageCtrls) {
         if (token !== backgroundPreloadToken) return;
+        if (ctrl.mode !== 'direct') continue;
         await waitWhenIdle(140);
         if (token !== backgroundPreloadToken) return;
-        await ctrl.ensureLoaded('metadata');
+        await ctrl.ensureDirectLoaded('metadata');
     }
 }
 
@@ -331,9 +446,7 @@ function applyPageVisibility() {
 
     allCardControllers.forEach((ctrl, idx) => {
         const visible = idx >= start && idx < end;
-        if (!visible) {
-            ctrl.stopPreview(false);
-        }
+        if (!visible) ctrl.stopHoverPreview(false);
         ctrl.card.style.display = visible ? '' : 'none';
     });
 
@@ -369,7 +482,7 @@ tabButtons.forEach(button => {
         const targetId = button.dataset.tab;
 
         if (targetId !== 'projects') {
-            allCardControllers.forEach(ctrl => ctrl.stopPreview(true));
+            allCardControllers.forEach(ctrl => ctrl.stopHoverPreview(true));
         }
 
         tabButtons.forEach(btn => {
@@ -389,7 +502,7 @@ createAllVideoCards();
 applyPageVisibility();
 
 // ==========================================
-// 4. POPUP MODAL LOGIC (MAX QUALITY + DIRECT LINK)
+// 4. POPUP MODAL LOGIC (GOOGLE DRIVE + DIRECT VIDEO)
 // ==========================================
 const modalBody = videoModal.querySelector('.modal-body');
 const modalLoader = document.createElement('div');
@@ -401,51 +514,87 @@ function hideModalLoader() {
     modalLoader.classList.add('is-hidden');
 }
 
-function showModalLoader() {
+function showModalLoader(text = 'Loading video...') {
+    modalLoader.textContent = text;
     modalLoader.classList.remove('is-hidden');
 }
+
+modalDrivePlayer.addEventListener('load', () => {
+    const src = modalDrivePlayer.getAttribute('src');
+    if (src && src !== 'about:blank') {
+        hideModalLoader();
+    }
+});
 
 modalVideoPlayer.addEventListener('loadeddata', hideModalLoader);
 modalVideoPlayer.addEventListener('canplay', hideModalLoader);
 modalVideoPlayer.addEventListener('playing', hideModalLoader);
 modalVideoPlayer.addEventListener('error', hideModalLoader);
 
-function openVideoModal(project, videoUrl) {
-    allCardControllers.forEach(ctrl => ctrl.stopPreview(false));
+function openVideoModal(project, srcInfo) {
+    allCardControllers.forEach(ctrl => ctrl.stopHoverPreview(false));
+
     modalTitle.textContent = project.title;
-    modalDirectLink.href = videoUrl;
-    modalDirectLink.textContent = videoUrl;
+    modalLinkLabel.textContent = srcInfo.linkLabel;
+    modalDirectLink.href = srcInfo.originalUrl;
+    modalDirectLink.textContent = srcInfo.originalUrl;
+    modalDownloadBtn.href = srcInfo.originalUrl;
     modalCopyStatus.classList.remove('visible');
-    showModalLoader();
 
-    // Відкриваємо модалку одразу з фіксованим співвідношенням сторін, щоб не було стрибка висоти
-    videoModal.classList.add('open');
-    videoModal.setAttribute('aria-hidden', 'false');
+    if (srcInfo.mode === 'gdrive') {
+        showModalLoader('Loading Google Drive preview...');
+        modalVideoPlayer.classList.add('is-hidden');
+        modalVideoPlayer.pause();
+        modalVideoPlayer.removeAttribute('src');
 
-    requestAnimationFrame(() => {
-        modalVideoPlayer.preload = "auto";
-        modalVideoPlayer.loop = true;
-        modalVideoPlayer.src = videoUrl;
-        modalVideoPlayer.load();
-        modalVideoPlayer.play().catch(() => {});
-    });
+        modalDrivePlayer.classList.remove('is-hidden');
+        videoModal.classList.add('open');
+        videoModal.setAttribute('aria-hidden', 'false');
+
+        requestAnimationFrame(() => {
+            modalDrivePlayer.src = srcInfo.modalUrl;
+        });
+    } else {
+        showModalLoader('Loading video...');
+        modalDrivePlayer.classList.add('is-hidden');
+        modalDrivePlayer.src = 'about:blank';
+
+        modalVideoPlayer.classList.remove('is-hidden');
+        videoModal.classList.add('open');
+        videoModal.setAttribute('aria-hidden', 'false');
+
+        requestAnimationFrame(() => {
+            modalVideoPlayer.preload = 'auto';
+            modalVideoPlayer.loop = true;
+            modalVideoPlayer.src = srcInfo.modalUrl;
+            modalVideoPlayer.load();
+            modalVideoPlayer.play().catch(() => {});
+        });
+    }
 }
 
 function closeVideoModal() {
     videoModal.classList.remove('open');
     videoModal.setAttribute('aria-hidden', 'true');
+
+    modalDrivePlayer.classList.add('is-hidden');
+    modalDrivePlayer.src = 'about:blank';
+
+    modalVideoPlayer.classList.add('is-hidden');
     modalVideoPlayer.pause();
     modalVideoPlayer.removeAttribute('src');
     modalVideoPlayer.load();
+
     showModalLoader();
     modalDirectLink.removeAttribute('href');
     modalDirectLink.textContent = '';
+    modalDownloadBtn.removeAttribute('href');
     modalCopyStatus.classList.remove('visible');
 }
 
 copyVideoLinkBtn.addEventListener('click', () => {
     const url = modalDirectLink.href;
-    if (!url) return;
+    if (!url || url === '#') return;
     navigator.clipboard.writeText(url).then(() => {
         modalCopyStatus.classList.add('visible');
         setTimeout(() => {

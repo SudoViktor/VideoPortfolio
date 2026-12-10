@@ -132,7 +132,7 @@
         </main>
     </div>
 
-    <!-- Popup Modal for Video Playback -->
+    <!-- Popup Modal (supports both Google Drive preview & direct MP4 player) -->
     <div id="videoModal" class="modal-overlay" aria-hidden="true">
         <div class="modal-window">
             <div class="modal-header">
@@ -145,16 +145,26 @@
                 <div class="header-spacer"></div>
             </div>
             <div class="modal-body">
-                <video id="modalVideoPlayer" controls playsinline loop></video>
+                <iframe
+                    id="modalDrivePlayer"
+                    class="is-hidden"
+                    allow="autoplay; fullscreen"
+                    allowfullscreen
+                    title="Google Drive Video Preview">
+                </iframe>
+                <video id="modalVideoPlayer" class="is-hidden" controls playsinline loop></video>
             </div>
             <div class="modal-footer">
                 <div class="modal-link-group">
-                    <span class="modal-link-label">Direct file:</span>
+                    <span id="modalLinkLabel" class="modal-link-label">File:</span>
                     <a id="modalDirectLink" href="#" target="_blank" rel="noopener noreferrer" class="modal-direct-link"></a>
                 </div>
                 <div class="modal-actions">
                     <span id="modalCopyStatus" class="modal-copy-status">Copied!</span>
                     <button type="button" id="copyVideoLinkBtn" class="mac-btn modal-copy-btn">Copy link</button>
+                    <a id="modalDownloadBtn" href="#" target="_blank" rel="noopener noreferrer" class="mac-btn mac-btn-primary">
+                        Download Original ↗
+                    </a>
                 </div>
             </div>
         </div>

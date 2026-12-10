@@ -314,7 +314,7 @@ body {
     overflow: hidden;
 }
 
-/* Плейсхолдер завантаження (скелетон) на місці неготового прев'ю */
+/* Плейсхолдер завантаження (скелетон) на місці прев'ю */
 .video-skeleton {
     position: absolute;
     inset: 0;
@@ -324,7 +324,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 2;
+    z-index: 3;
     opacity: 1;
     transition: opacity 0.22s ease;
 }
@@ -333,6 +333,11 @@ body {
     opacity: 0;
     pointer-events: none;
     animation: none;
+}
+
+.video-skeleton.is-error {
+    animation: none;
+    background: #f0f0f4;
 }
 
 .video-skeleton-label {
@@ -350,13 +355,75 @@ body {
     100% { background-position: -200% 0; }
 }
 
-.video-thumb-wrapper video {
+.video-thumb-wrapper img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
     position: relative;
     z-index: 1;
+    transition: transform 0.32s ease;
+}
+
+.video-card:hover .video-thumb-wrapper img {
+    transform: scale(1.03);
+}
+
+.video-thumb-wrapper video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    z-index: 2;
+    pointer-events: none;
+}
+
+/* Для Google Drive карток відео проявляється тільки коли почало грати */
+.video-card.is-gdrive .video-thumb-wrapper video {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.video-card.is-gdrive .video-thumb-wrapper video.is-playing {
+    opacity: 1;
+}
+
+/* Для прямих MP4 карток відео завжди видиме і показує перший кадр */
+.video-card.is-direct .video-thumb-wrapper video {
+    opacity: 1;
+}
+
+.play-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: rgba(29, 29, 31, 0.72);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 4;
+    opacity: 0;
+    transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+    pointer-events: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.play-overlay svg {
+    width: 22px;
+    height: 22px;
+    margin-left: 2px;
+}
+
+.video-card:hover .play-overlay {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
 }
 
 .preview-badge {
@@ -369,7 +436,7 @@ body {
     font-weight: 600;
     padding: 4px 8px;
     border-radius: 6px;
-    z-index: 3;
+    z-index: 4;
     opacity: 0;
     transform: translateY(-4px);
     transition: opacity 0.18s ease, transform 0.18s ease;
@@ -698,6 +765,9 @@ body {
 }
 
 .mac-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: #ffffff;
     border: 1px solid rgba(0, 0, 0, 0.12);
     border-radius: 8px;
@@ -705,6 +775,7 @@ body {
     font-size: 13px;
     font-weight: 500;
     color: var(--text-primary);
+    text-decoration: none;
     cursor: pointer;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
     transition: background-color 0.15s ease, transform 0.1s ease;
@@ -717,6 +788,19 @@ body {
 
 .mac-btn:active {
     transform: scale(0.97);
+}
+
+.mac-btn-primary {
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.25);
+}
+
+.mac-btn-primary:hover {
+    background: #0066d6;
+    border-color: #0066d6;
 }
 
 .copy-status {
@@ -733,7 +817,7 @@ body {
     opacity: 1;
 }
 
-/* Popup Modal in macOS style — стабільна висота без стрибка при підвантаженні відео */
+/* Popup Modal in macOS style — стабільна висота без стрибка при підвантаженні плеєра */
 .modal-overlay {
     position: fixed;
     inset: 0;
@@ -818,6 +902,15 @@ body {
     opacity: 0;
 }
 
+.modal-body iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+    position: relative;
+    z-index: 1;
+}
+
 .modal-body video {
     width: 100%;
     height: 100%;
@@ -828,7 +921,12 @@ body {
     z-index: 1;
 }
 
-/* Direct file link bar below video in the modal */
+.modal-body iframe.is-hidden,
+.modal-body video.is-hidden {
+    display: none;
+}
+
+/* Link & download bar below preview in the modal */
 .modal-footer {
     background: #f6f6f8;
     border-top: 1px solid var(--border-color);
@@ -837,7 +935,7 @@ body {
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 .modal-link-group {
@@ -845,7 +943,8 @@ body {
     align-items: center;
     gap: 8px;
     min-width: 0;
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    overflow: hidden;
 }
 
 .modal-link-label {
@@ -853,12 +952,13 @@ body {
     font-weight: 600;
     color: var(--text-secondary);
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .modal-direct-link {
-    display: inline-block;
-    width: fit-content;
-    max-width: 100%;
+    display: block;
+    min-width: 0;
+    flex: 1 1 auto;
     font-size: 13px;
     color: var(--accent-blue);
     text-decoration: none;
@@ -879,19 +979,18 @@ body {
 }
 
 .modal-copy-status {
+    display: none;
     font-size: 12.5px;
     font-weight: 500;
     color: #27c93f;
-    opacity: 0;
-    transition: opacity 0.2s ease;
     white-space: nowrap;
 }
 
 .modal-copy-status.visible {
-    opacity: 1;
+    display: inline-block;
 }
 
-/* Оптимізація для Firefox: прибираємо важкий backdrop-filter поверх відео/контенту під час скролу */
+/* Оптимізація для Firefox: прибираємо важкий backdrop-filter поверх контенту під час скролу */
 @-moz-document url-prefix() {
     .macos-window,
     .window-header,
@@ -986,5 +1085,15 @@ body {
 
     .account-main {
         padding: 22px 18px;
+    }
+
+    .modal-footer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .modal-actions {
+        justify-content: flex-end;
     }
 }

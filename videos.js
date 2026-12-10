@@ -1,15 +1,33 @@
-// Main storage (full quality for the modal player)
-const MEDIA_BASE_URL = "https://media.viktorlopatin.me/";
+// Посилання на папку Google Диска (для кнопки в шапці)
+const GDRIVE_FOLDER_URL = "https://drive.google.com/drive/folders/1Da6t8TTMxsWzhFgZgeiMIGZxFM6P6Q0k?usp=drive_link";
 
-// Local folder in the project for preview videos (e.g., preview/1.mp4)
+// Сховище для звичайних файлів (як було раніше)
+const MEDIA_BASE_URL = "https://media.viktorlopatin.me/";
 const PREVIEW_FOLDER = "https://portfolio.viktorlopatin.me/preview/";
 
-// Top-right "folder" label (can be set to "" to show only 1 / 2)
+// Підпис біля лічильника сторінок (можна залишити "")
 const FOLDER_LABEL = "";
 
-// 'file' — full video from MEDIA_BASE_URL (or full URL)
-// Preview is loaded from PREVIEW_FOLDER + file name (or custom 'preview' path)
+// Можна додавати як через Google Drive (driveUrl), так і по-старому (file + preview).
+// Також можна комбінувати: driveUrl для модалки + легкий preview для миттєвого hover.
 const projectsData = [
+    {
+        title: "Realistic Black Hole",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1130qBF8jdhhiLCOZs1u3_sU8gCKftPVY/view?usp=drive_link",
+    },
+    {
+        title: "Galaxy",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1-T20oLZx0BC1wS6pKGewFtpsR9Ao_6oH/view?usp=drive_link",
+    },
+
+    {
+        title: "Ferrofluid",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1YiM3aN2e7TBNMDJ78GZL344c-GpXSUsP/view?usp=drive_link",
+    },
+    
     { title: "Black Hole", category: "Video • 2026", file: "black_hole.mp4", preview: "black_hole.mp4" },
     { title: "Atom", category: "Video • 2026", file: "atom.mp4", preview: "13wq12.mp4" },
     { title: "Project 01", category: "Video • 2026", file: "1.mp4", preview: "1.mp4" },
@@ -18,8 +36,6 @@ const projectsData = [
     { title: "Project 04", category: "Video • 2026", file: "4.mp4", preview: "4.mp4" },
     { title: "Project 05", category: "Video • 2026", file: "5.mp4", preview: "5.mp4" },
     { title: "Project 14", category: "Video • 2026", file: "video14.mp4", preview: "video14.mp4" },
-    { title: "Project 08", category: "Video • 2026", file: "8.mp4", preview: "8.mp4" },
-    { title: "Project 09", category: "Video • 2026", file: "9.mp4", preview: "9.mp4" },
     { title: "Project 10", category: "Video • 2026", file: "10.mp4", preview: "10.mp4" },
     { title: "Project 11", category: "Video • 2026", file: "11.mp4", preview: "11.mp4" },
     { title: "Project 12", category: "Video • 2026", file: "12.mp4", preview: "12.mp4" },
