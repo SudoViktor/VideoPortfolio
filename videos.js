@@ -13,7 +13,7 @@ const FOLDER_LABEL = "";
 const projectsData = [
 
     {
-        title: "Realistic Black Hole",
+        title: "Cinematic Black Hole",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1aDRECJ9X3jn7CCMbvUIF28T-RCngSQNp/view?usp=drive_link",
     },
