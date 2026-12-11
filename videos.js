@@ -11,6 +11,19 @@ const FOLDER_LABEL = "";
 // Можна додавати як через Google Drive (driveUrl), так і по-старому (file + preview).
 // Також можна комбінувати: driveUrl для модалки + легкий preview для миттєвого hover.
 const projectsData = [
+
+    {
+        title: "Realistic Black Hole",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1aDRECJ9X3jn7CCMbvUIF28T-RCngSQNp/view?usp=drive_link",
+    },
+
+    {
+        title: "Ionizing Radiation",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1zrme5LHWrnYUCsNf64Nalv4qk6fi7IdG/view?usp=drive_link",
+    },
+    
     {
         title: "Realistic Black Hole",
         category: "Video • 2026",
