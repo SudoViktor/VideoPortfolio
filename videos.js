@@ -13,7 +13,7 @@ const FOLDER_LABEL = "";
 const projectsData = [
 
     {
-        title: "EM wave",
+        title: "Electromagnetic wave propagation",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1rRPA6no4Xm0ft3AsJtfjPIr1GAtZUdCH/view?usp=drive_link",
     },
@@ -25,10 +25,10 @@ const projectsData = [
     },
 
     
-    { title: "Atom", category: "Video • 2026", file: "atom.mp4", preview: "13wq12.mp4" },
+    { title: "Atomic orbital transition and photon emission", category: "Video • 2026", file: "atom.mp4", preview: "13wq12.mp4" },
 
     {
-        title: "Cinematic Black Hole",
+        title: "Gravitational lensing and accretion disk around a black hole",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1aDRECJ9X3jn7CCMbvUIF28T-RCngSQNp/view?usp=drive_link",
     },
