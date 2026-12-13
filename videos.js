@@ -13,6 +13,12 @@ const FOLDER_LABEL = "";
 const projectsData = [
 
     {
+        title: "EM wave",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1rRPA6no4Xm0ft3AsJtfjPIr1GAtZUdCH/view?usp=drive_link",
+    },
+
+    {
         title: "Realistic Light Dispersion",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1rnf7vOmyXxUpMgfe_9yK_r9E4--e95Po/view?usp=drive_link",
