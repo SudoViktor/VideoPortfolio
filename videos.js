@@ -19,7 +19,7 @@ const projectsData = [
     },
 
     {
-        title: "Realistic Light Dispersion",
+        title: "Realistic Simulation of Light Dispersion",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1rnf7vOmyXxUpMgfe_9yK_r9E4--e95Po/view?usp=drive_link",
     },
