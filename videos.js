@@ -24,6 +24,9 @@ const projectsData = [
         driveUrl: "https://drive.google.com/file/d/1rnf7vOmyXxUpMgfe_9yK_r9E4--e95Po/view?usp=drive_link",
     },
 
+    
+    { title: "Atom", category: "Video • 2026", file: "atom.mp4", preview: "13wq12.mp4" },
+
     {
         title: "Cinematic Black Hole",
         category: "Video • 2026",
@@ -54,7 +57,6 @@ const projectsData = [
     },
     
     { title: "Black Hole", category: "Video • 2026", file: "black_hole.mp4", preview: "black_hole.mp4" },
-    { title: "Atom", category: "Video • 2026", file: "atom.mp4", preview: "13wq12.mp4" },
     { title: "Project 01", category: "Video • 2026", file: "1.mp4", preview: "1.mp4" },
     { title: "Project 02", category: "Video • 2026", file: "2.mp4", preview: "2.mp4" },
     { title: "Project 03", category: "Video • 2026", file: "3.mp4", preview: "3.mp4" },
