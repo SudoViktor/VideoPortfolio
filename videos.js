@@ -34,6 +34,12 @@ const projectsData = [
     },
 
     {
+        title: "Cherenkov radiation",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1EMjDkUBZveIAS7ecexKlT2X3qCARQTmA/view?usp=drive_link",
+    },
+
+    {
         title: "Ionizing Radiation",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1zrme5LHWrnYUCsNf64Nalv4qk6fi7IdG/view?usp=drive_link",
