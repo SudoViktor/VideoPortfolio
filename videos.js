@@ -57,9 +57,9 @@ const projectsData = [
     },
     
     { title: "Black Hole", category: "Video • 2026", file: "black_hole.mp4", preview: "black_hole.mp4" },
-    { title: "Project 01", category: "Video • 2026", file: "1.mp4", preview: "1.mp4" },
-    { title: "Project 02", category: "Video • 2026", file: "2.mp4", preview: "2.mp4" },
-    { title: "Project 03", category: "Video • 2026", file: "3.mp4", preview: "3.mp4" },
+    //{ title: "Project 01", category: "Video • 2026", file: "1.mp4", preview: "1.mp4" },
+    //{ title: "Project 02", category: "Video • 2026", file: "2.mp4", preview: "2.mp4" },
+    //{ title: "Project 03", category: "Video • 2026", file: "3.mp4", preview: "3.mp4" },
     //{ title: "Project 04", category: "Video • 2026", file: "4.mp4", preview: "4.mp4" },
     //{ title: "Project 05", category: "Video • 2026", file: "5.mp4", preview: "5.mp4" },
     //{ title: "Project 14", category: "Video • 2026", file: "video14.mp4", preview: "video14.mp4" },
