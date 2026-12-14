@@ -13,6 +13,12 @@ const FOLDER_LABEL = "";
 const projectsData = [
 
     {
+        title: "Gluon Exchange in a Proton",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1CXsAd48TnvHKrnxsVSs-Vj09oTnB58pQ/view?usp=drive_link",
+    },
+
+    {
         title: "DNA",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1NZ8f1IhBiRyNX4gyVwmYMG7tDSp7zP9n/view?usp=drive_link",
