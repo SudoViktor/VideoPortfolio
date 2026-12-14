@@ -103,10 +103,15 @@ function resolveProjectSource(project) {
 }
 
 // ==========================================
-// 2. ПАГІНАЦІЯ (6 ВІДЕО НА ЕКРАН), СТРІЛКИ ТА КАРТКИ
+// 2. ПАГІНАЦІЯ (6 НА ДЕСКТОПІ, УСІ В СПИСОК НА МОБІЛЬНИХ)
 // ==========================================
 const ITEMS_PER_PAGE = 6;
+const MOBILE_BREAKPOINT = 780;
 let currentPage = 0;
+
+function isMobileViewport() {
+    return window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`).matches;
+}
 
 const desktopBg = document.querySelector('.desktop-bg');
 const macosWindow = document.querySelector('.macos-window');
@@ -130,6 +135,10 @@ const allCardControllers = [];
 let backgroundPreloadToken = 0;
 let isUserScrolling = false;
 let scrollIdleTimer = null;
+
+function getEffectiveTotalPages() {
+    return isMobileViewport() ? 1 : totalPages;
+}
 
 const sectionActions = document.createElement('div');
 sectionActions.className = 'section-actions';
@@ -188,16 +197,27 @@ window.addEventListener('scroll', () => {
 
 function syncOuterArrowsVisibility() {
     const isProjectsActive = projectsSection.classList.contains('active');
-    prevPageBtn.classList.toggle('hidden-tab', !isProjectsActive || currentPage === 0);
-    nextPageBtn.classList.toggle('hidden-tab', !isProjectsActive || currentPage >= totalPages - 1);
-    prevPageBtn.disabled = currentPage === 0;
-    nextPageBtn.disabled = currentPage >= totalPages - 1;
+    const mobile = isMobileViewport();
+    const pages = getEffectiveTotalPages();
+
+    if (currentPage >= pages) {
+        currentPage = Math.max(0, pages - 1);
+    }
+
+    prevPageBtn.classList.toggle('hidden-tab', mobile || !isProjectsActive || currentPage === 0);
+    nextPageBtn.classList.toggle('hidden-tab', mobile || !isProjectsActive || currentPage >= pages - 1);
+    prevPageBtn.disabled = mobile || currentPage === 0;
+    nextPageBtn.disabled = mobile || currentPage >= pages - 1;
 }
 
 function updateFolderBadge() {
-    const labelText = typeof FOLDER_LABEL === "string" && FOLDER_LABEL.trim()
-        ? `${FOLDER_LABEL.trim()} • ${currentPage + 1} / ${totalPages}`
-        : `${currentPage + 1} / ${totalPages}`;
+    const mobile = isMobileViewport();
+    const pages = getEffectiveTotalPages();
+    const baseLabel = typeof FOLDER_LABEL === "string" && FOLDER_LABEL.trim() ? FOLDER_LABEL.trim() : "";
+
+    const labelText = mobile
+        ? (baseLabel ? `${baseLabel} • All (${allVideos.length})` : `All (${allVideos.length})`)
+        : (baseLabel ? `${baseLabel} • ${currentPage + 1} / ${pages}` : `${currentPage + 1} / ${pages}`);
 
     folderBadge.innerHTML = `
         <span class="folder-icon">📁</span>
@@ -345,7 +365,6 @@ function createAllVideoCards() {
                 return;
             }
 
-            // Для Google Drive картки пробуємо підвантажити hover-відео поверх картинки
             if (!previewVideo.src) {
                 previewVideo.src = srcInfo.hoverVideoUrl;
             }
@@ -427,11 +446,12 @@ function createAllVideoCards() {
 
 async function preloadCurrentPage() {
     const token = ++backgroundPreloadToken;
-    const start = currentPage * ITEMS_PER_PAGE;
-    const end = start + ITEMS_PER_PAGE;
-    const currentPageCtrls = allCardControllers.slice(start, end);
+    const mobile = isMobileViewport();
+    const start = mobile ? 0 : currentPage * ITEMS_PER_PAGE;
+    const end = mobile ? allCardControllers.length : start + ITEMS_PER_PAGE;
+    const targetCtrls = allCardControllers.slice(start, end);
 
-    for (const ctrl of currentPageCtrls) {
+    for (const ctrl of targetCtrls) {
         if (token !== backgroundPreloadToken) return;
         if (ctrl.mode !== 'direct') continue;
         await waitWhenIdle(140);
@@ -441,8 +461,14 @@ async function preloadCurrentPage() {
 }
 
 function applyPageVisibility() {
-    const start = currentPage * ITEMS_PER_PAGE;
-    const end = start + ITEMS_PER_PAGE;
+    const mobile = isMobileViewport();
+    const pages = getEffectiveTotalPages();
+    if (currentPage >= pages) {
+        currentPage = Math.max(0, pages - 1);
+    }
+
+    const start = mobile ? 0 : currentPage * ITEMS_PER_PAGE;
+    const end = mobile ? allCardControllers.length : start + ITEMS_PER_PAGE;
 
     allCardControllers.forEach((ctrl, idx) => {
         const visible = idx >= start && idx < end;
@@ -455,18 +481,23 @@ function applyPageVisibility() {
 }
 
 function goToPrevPage() {
-    if (currentPage > 0) {
+    if (!isMobileViewport() && currentPage > 0) {
         currentPage--;
         applyPageVisibility();
     }
 }
 
 function goToNextPage() {
-    if (currentPage < totalPages - 1) {
+    const pages = getEffectiveTotalPages();
+    if (!isMobileViewport() && currentPage < pages - 1) {
         currentPage++;
         applyPageVisibility();
     }
 }
+
+window.addEventListener('resize', () => {
+    applyPageVisibility();
+});
 
 prevPageBtn.addEventListener('click', goToPrevPage);
 nextPageBtn.addEventListener('click', goToNextPage);

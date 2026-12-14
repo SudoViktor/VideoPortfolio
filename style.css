@@ -314,7 +314,6 @@ body {
     overflow: hidden;
 }
 
-/* Плейсхолдер завантаження (скелетон) на місці прев'ю */
 .video-skeleton {
     position: absolute;
     inset: 0;
@@ -380,7 +379,6 @@ body {
     pointer-events: none;
 }
 
-/* Для Google Drive карток відео проявляється тільки коли почало грати */
 .video-card.is-gdrive .video-thumb-wrapper video {
     opacity: 0;
     transition: opacity 0.2s ease;
@@ -390,7 +388,6 @@ body {
     opacity: 1;
 }
 
-/* Для прямих MP4 карток відео завжди видиме і показує перший кадр */
 .video-card.is-direct .video-thumb-wrapper video {
     opacity: 1;
 }
@@ -817,7 +814,7 @@ body {
     opacity: 1;
 }
 
-/* Popup Modal in macOS style — стабільна висота без стрибка при підвантаженні плеєра */
+/* Popup Modal in macOS style */
 .modal-overlay {
     position: fixed;
     inset: 0;
@@ -990,7 +987,7 @@ body {
     display: inline-block;
 }
 
-/* Оптимізація для Firefox: прибираємо важкий backdrop-filter поверх контенту під час скролу */
+/* Оптимізація для Firefox */
 @-moz-document url-prefix() {
     .macos-window,
     .window-header,
@@ -1042,12 +1039,30 @@ body {
 }
 
 @media (max-width: 780px) {
+    html,
+    body {
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
     .desktop-bg {
         gap: 0;
     }
 
     .outer-arrow {
         display: none;
+    }
+
+    .macos-window {
+        overflow: visible;
+        min-height: auto;
+    }
+
+    .window-content,
+    .video-grid {
+        overflow: visible;
+        touch-action: pan-y;
     }
 
     .section-intro {
