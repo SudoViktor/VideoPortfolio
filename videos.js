@@ -13,6 +13,12 @@ const FOLDER_LABEL = "";
 const projectsData = [
 
     {
+        title: "DNA",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1NZ8f1IhBiRyNX4gyVwmYMG7tDSp7zP9n/view?usp=drive_link",
+    },
+
+    {
         title: "Carbon Nanotube 3D",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1hPnKNbiXq8lhEgjnadM9S6X3uEN0aUl5/view?usp=drive_link",
