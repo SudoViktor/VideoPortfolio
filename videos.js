@@ -13,6 +13,12 @@ const FOLDER_LABEL = "";
 const projectsData = [
 
     {
+        title: "Carbon Nanotube 3D",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/1hPnKNbiXq8lhEgjnadM9S6X3uEN0aUl5/view?usp=drive_link",
+    },
+
+    {
         title: "Electromagnetic wave propagation",
         category: "Video • 2026",
         driveUrl: "https://drive.google.com/file/d/1rRPA6no4Xm0ft3AsJtfjPIr1GAtZUdCH/view?usp=drive_link",
