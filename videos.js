@@ -13,9 +13,15 @@ const FOLDER_LABEL = "";
 const projectsData = [
 
     {
+        title: "Hadron Collider Particle Collision",
+        category: "Video • 2026",
+        driveUrl: "https://drive.google.com/file/d/15tiP9ETjvCV_SYW57Uu7ccsUYWUPZZuU/view?usp=drive_link",
+    },
+
+    {
         title: "Subatomic Particle Collision in Hadron Collider Detector",
         category: "Video • 2026",
-        driveUrl: "hhttps://drive.google.com/file/d/1xqASbwt9rFl-unrmM8q6ugL7tcQ-VnSD/view?usp=drive_link",
+        driveUrl: "https://drive.google.com/file/d/1xqASbwt9rFl-unrmM8q6ugL7tcQ-VnSD/view?usp=drive_link",
     },
 
     {
